@@ -1,0 +1,1061 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Aplikasi Jadwal Anti Bentrok - Madrasah</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root {
+    --primary: #1b5e20;
+    --primary-light: #2e7d32;
+    --accent: #f9a825;
+    --bg: #f4f6f4;
+    --card: #ffffff;
+    --text: #1f2937;
+    --border: #d1d5db;
+    --danger: #c62828;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+  /* Header App */
+  .app-header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: #fff; padding: 12px 14px; position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .app-header img { width: 38px; height: 38px; border-radius: 50%; object-fit: contain; background: #fff; padding: 2px; }
+  .app-header h1 { font-size: 15px; margin: 0; font-weight: 700; line-height: 1.2; }
+  .app-header p { font-size: 11px; margin: 2px 0 0; opacity: 0.9; }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+    border-top: 1px solid var(--border); display: flex; z-index: 100;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.08);
+  }
+  .nav-btn {
+    flex: 1; border: none; background: transparent; padding: 8px 4px;
+    font-size: 10px; color: #6b7280; display: flex; flex-direction: column;
+    align-items: center; gap: 2px; cursor: pointer; font-weight: 600;
+  }
+  .nav-btn.active { color: var(--primary); }
+  .nav-btn span.ico { font-size: 18px; }
+
+  /* Container & Cards */
+  .container { padding: 12px; max-width: 1100px; margin: 0 auto; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  .card {
+    background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08); border: 1px solid #e5e7eb;
+  }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--primary); margin: 0 0 10px; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+
+  /* Form Controls */
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+  input, select, textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
+    font-size: 13px; background: #fff;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* Buttons */
+  .btn {
+    padding: 9px 12px; border: none; border-radius: 7px; font-size: 12px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-accent { background: var(--accent); color: #1f2937; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+  .btn-sm { padding: 5px 8px; font-size: 11px; }
+  .btn-block { width: 100%; }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+
+  /* List Table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th, .data-table td { border: 1px solid #d1d5db; padding: 6px; text-align: left; }
+  .data-table th { background: #e8f5e9; color: var(--primary); }
+
+  /* Alert Toast */
+  .toast {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; z-index: 9999; display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25); max-width: 90%; text-align: center;
+  }
+  .toast.error { background: var(--danger); }
+  .toast.success { background: var(--primary); }
+
+  /* Clash Banner */
+  .clash-banner {
+    background: #fee2e2; border: 1px solid #dc2626; color: #991b1b;
+    padding: 8px 10px; border-radius: 7px; font-size: 11.5px; margin-bottom: 10px;
+    display: none; line-height: 1.4;
+  }
+  .clash-banner.show { display: block; }
+
+  /* Print Preview Container (Folio 21x33 cm Portrait, margin 0.6 cm) */
+  .preview-scroll { overflow-x: auto; background: #cbd5e1; padding: 8px; border-radius: 8px; }
+  #printArea {
+    background: #fff; color: #000; width: 19.8cm; /* 21cm - 1.2cm */
+    margin: 0 auto; padding: 2px; font-family: Arial, Helvetica, sans-serif;
+  }
+  .sheet-header { display: table; width: 100%; margin-bottom: 4px; border-bottom: 2px solid #000; padding-bottom: 4px; }
+  .sheet-logo { display: table-cell; width: 62px; vertical-align: middle; text-align: center; }
+  .sheet-logo img { max-width: 56px; max-height: 56px; object-fit: contain; }
+  .sheet-title { display: table-cell; vertical-align: middle; text-align: center; padding-right: 40px; }
+  .sheet-title h2 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; }
+  .sheet-title h3 { margin: 1px 0; font-size: 11px; font-weight: 700; }
+  .sheet-title p { margin: 1px 0 0; font-size: 10px; font-weight: 700; }
+
+  .main-grid { width: 100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed; }
+  .main-grid th, .main-grid td { border: 1px solid #000; padding: 1.5px 2px; text-align: center; vertical-align: middle; word-wrap: break-word; }
+  .main-grid th { background: #e8e8e8; font-weight: 700; }
+  .day-vertical {
+    writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 800;
+    font-size: 9px; letter-spacing: 1px; background: #f3f4f6;
+  }
+  .cell-rest { background: #fef08a !important; font-weight: 800; letter-spacing: 1.5px; font-size: 8px; }
+  .cell-upacara { background: #e0f2fe !important; font-weight: 700; font-size: 7.5px; }
+  .cell-slot { cursor: pointer; }
+  .cell-slot:hover { background: #dcfce7; }
+
+  /* TANDA BENTROK */
+  .cell-clash {
+    background: #fecaca !important;
+    color: #991b1b !important;
+    border: 2px solid #dc2626 !important;
+    font-weight: 800 !important;
+  }
+  .clash-badge {
+    display: inline-block;
+    font-size: 7px;
+    color: #dc2626;
+    margin-left: 1px;
+    vertical-align: middle;
+  }
+
+  .side-table { width: 100%; border-collapse: collapse; font-size: 7.5px; }
+  .side-table th, .side-table td { border: 1px solid #000; padding: 1.2px 2px; }
+  .side-table th { background: #e8e8e8; text-align: center; }
+  .side-table td.left { text-align: left; }
+
+  .sheet-footer { display: table; width: 100%; margin-top: 8px; font-size: 8.5px; }
+  .footer-notes { display: table-cell; width: 65%; vertical-align: top; padding-right: 10px; }
+  .footer-notes ol { margin: 2px 0 0 14px; padding: 0; line-height: 1.35; }
+  .footer-sign { display: table-cell; width: 35%; vertical-align: top; text-align: left; padding-left: 20px; line-height: 1.35; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 10px; width: 100%; max-width: 400px; padding: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+  .modal h3 { margin: 0 0 10px; font-size: 14px; color: var(--primary); }
+
+  @page { size: 21cm 33cm portrait; margin: 0.6cm; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .app-header, .bottom-nav, .no-print { display: none !important; }
+    .container { padding: 0; max-width: 100%; }
+    .card { box-shadow: none; border: none; padding: 0; margin: 0; }
+    .preview-scroll { overflow: visible; background: none; padding: 0; }
+    #printArea { width: 100%; margin: 0; padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<header class="app-header no-print">
+  <img id="headerLogo" src="" alt="Logo" style="display:none;">
+  <div>
+    <h1 id="headerTitle">Jadwal Anti Bentrok</h1>
+    <p id="headerSub">SQLite Offline • Folio 33x21 cm</p>
+  </div>
+</header>
+
+<div class="container">
+  <!-- TAB 1: JADWAL UTAMA -->
+  <div id="tab-jadwal" class="tab-pane active">
+    <div class="card no-print">
+      <div class="card-title">
+        <span>⚡ Kelola & Cetak Jadwal</span>
+        <button class="btn btn-danger btn-sm" onclick="checkAllClashes()">Cek Bentrok</button>
+      </div>
+      <div id="clashBanner" class="clash-banner"></div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="exportPDF('printArea', 'Jadwal_Pelajaran_Folio.pdf')">📄 Cetak PDF</button>
+        <button class="btn btn-accent" onclick="exportExcel()">📊 Export Excel</button>
+        <button class="btn btn-outline" onclick="exportWord('printArea', 'Jadwal_Pelajaran_Folio.doc')">📝 Export Word</button>
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Print</button>
+      </div>
+      <p style="font-size:11px; color:#4b5563; margin:0;">💡 <b>Tips:</b> Ketuk kotak jam pelajaran untuk input/edit jadwal. Kotak yang <b>bentrok</b> (1 guru di 2 kelas pada jam sama) otomatis ditandai <b style="color:#dc2626;">merah + ⚠️</b>.</p>
+    </div>
+
+    <div class="card">
+      <div class="preview-scroll">
+        <div id="printArea">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: JADWAL PER GURU -->
+  <div id="tab-perguru" class="tab-pane">
+    <div class="card no-print">
+      <div class="card-title">👤 Jadwal Mengajar Per Guru</div>
+      <div class="form-group">
+        <label>Pilih Nama Guru</label>
+        <select id="selectGuruFilter" onchange="renderJadwalPerGuru()"></select>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="exportPDF('printGuruArea', 'Jadwal_Per_Guru.pdf')">📄 PDF Per Guru</button>
+        <button class="btn btn-outline" onclick="exportWord('printGuruArea', 'Jadwal_Per_Guru.doc')">📝 Word Per Guru</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="preview-scroll">
+        <div id="printGuruArea" style="background:#fff; width:19.8cm; margin:0 auto; padding:4px; font-family:Arial,sans-serif; color:#000;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: DATA GURU & MAPEL -->
+  <div id="tab-guru" class="tab-pane">
+    <div class="card">
+      <div class="card-title">👩‍🏫 Input / Edit Data Guru</div>
+      <input type="hidden" id="guruIdEdit">
+      <div class="row-2">
+        <div class="form-group">
+          <label>Kode Guru (KG)</label>
+          <input type="number" id="guruKode" placeholder="1, 2, ...">
+        </div>
+        <div class="form-group">
+          <label>Nama Guru & Gelar</label>
+          <input type="text" id="guruNama" placeholder="Contoh: IKBALUL IBAD, S.E">
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="saveGuru()">💾 Simpan Guru</button>
+        <button class="btn btn-outline" onclick="resetGuruForm()">↺ Batal</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="tableGuru"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📚 Input / Edit Mata Pelajaran</div>
+      <input type="hidden" id="mapelIdEdit">
+      <div class="row-3">
+        <div class="form-group">
+          <label>Kode</label>
+          <input type="text" id="mapelKode" placeholder="A, B, ...">
+        </div>
+        <div class="form-group">
+          <label>Mata Pelajaran</label>
+          <input type="text" id="mapelNama" placeholder="Al-qur'an hadits">
+        </div>
+        <div class="form-group">
+          <label>KKM</label>
+          <input type="number" id="mapelKkm" placeholder="75">
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="saveMapel()">💾 Simpan Mapel</button>
+        <button class="btn btn-outline" onclick="resetMapelForm()">↺ Batal</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="tableMapel"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: IDENTITAS & LOGO -->
+  <div id="tab-identitas" class="tab-pane">
+    <div class="card">
+      <div class="card-title">🏫 Identitas Madrasah & Upload Logo</div>
+      <div class="form-group">
+        <label>Upload Logo Madrasah</label>
+        <input type="file" id="logoInput" accept="image/*" onchange="handleLogoUpload(event)">
+        <div style="margin-top:8px; display:flex; align-items:center; gap:10px;">
+          <img id="previewLogoForm" src="" alt="Preview" style="width:55px; height:55px; object-fit:contain; border:1px solid #d1d5db; border-radius:6px; display:none;">
+          <button class="btn btn-danger btn-sm" onclick="removeLogo()">Hapus Logo</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Nama Madrasah</label>
+        <input type="text" id="idNama">
+      </div>
+      <div class="form-group">
+        <label>Tahun Pelajaran</label>
+        <input type="text" id="idTapel">
+      </div>
+      <div class="row-2">
+        <div class="form-group">
+          <label>Kota Penetapan</label>
+          <input type="text" id="idKota">
+        </div>
+        <div class="form-group">
+          <label>Tanggal Penetapan</label>
+          <input type="text" id="idTanggal">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Nama Kepala Madrasah</label>
+        <input type="text" id="idKepsek">
+      </div>
+      <div class="form-group">
+        <label>Catatan Kaki (pisahkan dengan baris baru)</label>
+        <textarea id="idCatatan" rows="4"></textarea>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveIdentitas()">💾 Simpan Identitas Madrasah</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🗄️ Backup & Reset Database SQLite</div>
+      <div class="btn-group">
+        <button class="btn btn-outline" onclick="exportDB()">⬇️ Backup .sqlite</button>
+        <button class="btn btn-danger" onclick="resetDatabase()">🗑️ Reset Data Awal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDIT SLOT JADWAL -->
+<div class="modal-backdrop" id="slotModal">
+  <div class="modal">
+    <h3 id="modalTitle">Edit Jadwal</h3>
+    <input type="hidden" id="mHari">
+    <input type="hidden" id="mJam">
+    <input type="hidden" id="mKelas">
+    <div class="form-group">
+      <label>Jenis Isi</label>
+      <select id="mTipe" onchange="toggleModalFields()">
+        <option value="mapel">Mata Pelajaran + Guru</option>
+        <option value="Upacara">Upacara</option>
+        <option value="kosong">Kosong</option>
+      </select>
+    </div>
+    <div id="mMapelGroup">
+      <div class="form-group">
+        <label>Mata Pelajaran</label>
+        <select id="mMapel"></select>
+      </div>
+      <div class="form-group">
+        <label>Guru (Otomatis Cek Anti Bentrok)</label>
+        <select id="mGuru"></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#4b5563; margin-top:6px;">
+        <input type="checkbox" id="mForceSave" style="width:auto;"> Paksa simpan meski bentrok (akan ditandai merah ⚠️)
+      </label>
+    </div>
+    <div class="btn-group" style="margin-top:12px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="saveSlot()">💾 Simpan</button>
+      <button class="btn btn-outline" onclick="closeModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAVIGATION -->
+<nav class="bottom-nav no-print">
+  <button class="nav-btn active" onclick="switchTab('jadwal', this)"><span class="ico">📅</span>Jadwal</button>
+  <button class="nav-btn" onclick="switchTab('perguru', this)"><span class="ico">👤</span>Per Guru</button>
+  <button class="nav-btn" onclick="switchTab('guru', this)"><span class="ico">👩‍🏫</span>Guru/Mapel</button>
+  <button class="nav-btn" onclick="switchTab('identitas', this)"><span class="ico">🏫</span>Identitas</button>
+</nav>
+
+<script>
+const DB_STORAGE_KEY = 'jadwal_anti_bentrok_sqlite_v1';
+let SQL, db;
+
+const HARI_LIST = ['SENIN', 'SELASA', 'RABU', 'KAMIS', "JUM'AT", 'SABTU'];
+const JAM_MAP = {
+  'SENIN': [
+    { jam: 1, w: '06.45 - 07.35' }, { jam: 2, w: '07.35 - 08.10' },
+    { jam: 3, w: '08.10 - 08.45' }, { jam: 4, w: '08.45 - 09.20' },
+    { jam: 0, w: '09.20 - 09.55', rest: true },
+    { jam: 5, w: '09.55 - 10.30' }, { jam: 6, w: '10.30 - 11.05' },
+    { jam: 7, w: '11.05 - 11.40' }, { jam: 8, w: '11.40 - 12.15' }
+  ],
+  'DEFAULT': [
+    { jam: 1, w: '07.00 - 07.35' }, { jam: 2, w: '07.35 - 08.10' },
+    { jam: 3, w: '08.10 - 08.45' }, { jam: 4, w: '08.45 - 09.20' },
+    { jam: 0, w: '09.20 - 09.55', rest: true },
+    { jam: 5, w: '09.55 - 10.30' }, { jam: 6, w: '10.30 - 11.05' },
+    { jam: 7, w: '11.05 - 11.40' }, { jam: 8, w: '11.40 - 12.15' }
+  ],
+  "JUM'AT": [
+    { jam: 1, w: '07.00 - 07.35' }, { jam: 2, w: '07.35 - 08.10' },
+    { jam: 3, w: '08.10 - 08.45' }, { jam: 4, w: '08.45 - 09.20' },
+    { jam: 0, w: '09.20 - 09.55', rest: true },
+    { jam: 5, w: '09.55 - 10.30' }
+  ]
+};
+
+function getSlotsForDay(hari) {
+  if (hari === 'SENIN') return JAM_MAP['SENIN'];
+  if (hari === "JUM'AT") return JAM_MAP["JUM'AT"];
+  return JAM_MAP['DEFAULT'];
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+function saveDBToStorage() {
+  const data = db.export();
+  const arr = Array.from(data);
+  localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(arr));
+}
+
+async function initDB() {
+  SQL = await initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}` });
+  const saved = localStorage.getItem(DB_STORAGE_KEY);
+  if (saved) {
+    const u8 = new Uint8Array(JSON.parse(saved));
+    db = new SQL.Database(u8);
+  } else {
+    db = new SQL.Database();
+    createSchemaAndSeed();
+  }
+  refreshAllUI();
+}
+
+function createSchemaAndSeed() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS identitas (
+      id INTEGER PRIMARY KEY, nama TEXT, tapel TEXT, kota TEXT, tanggal TEXT, kepsek TEXT, catatan TEXT, logo TEXT
+    );
+    CREATE TABLE IF NOT EXISTS guru (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kode INTEGER UNIQUE, nama TEXT
+    );
+    CREATE TABLE IF NOT EXISTS mapel (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kode TEXT UNIQUE, nama TEXT, kkm INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS jadwal (
+      hari TEXT, jam INTEGER, kelas INTEGER, mapel_kode TEXT, guru_kode INTEGER, custom_text TEXT,
+      PRIMARY KEY (hari, jam, kelas)
+    );
+  `);
+
+  db.run(`INSERT INTO identitas (id, nama, tapel, kota, tanggal, kepsek, catatan, logo) VALUES (
+    1, 'MI. MIFTAHUL ULUM JARIN PADEMAWU PAMEKASAN', '2025-2026', 'Pamekasan', '14 Juli 2025', 'IKBALUL IBAD, S.E',
+    'Upacara dilaksanakan setiap hari senin jam 06.45 diawali dengan istighosah dilanjutkan dengan menyanyikan lagu Indonesia Raya\nGuru Piket wajib datang sejak jam pertama dan pulang setelah KBM berakhir\nguru piket tidak berlaku ( yang berhalangan wajib mencari pengganti sendiri )\njika kesepakatan tidak di indahkan maka akan di berikan SP ( surat peringatan ) yayasan',
+    ''
+  );`);
+
+  const gurus = [
+    [1,'IKBALUL IBAD, S.E'], [2,'MODIMAN, S.Pd.I'], [3,'SANARJI, S.Pd.I'],
+    [4,'TUSMUDILLAH, S.Pd.I'], [5,'BADRIYATUL HASANAH, S.Ag'], [6,'RAHMAH, S.Pd.'],
+    [7,'MUHLASSUS SALIM, S.Pd.I'], [8,'RATIH PURWASIH, S.Pd'], [9,'LATIFATUS SA\'ADAH, S.Pd'],
+    [10,'SYAIFUDDIN, S.Ak'], [11,'MUFARROHATUS S, S.Pd'], [12,'SITTI NUR FAIZAH WARDIYA P, S.Pd'],
+    [13,'MAMLUATUS SHOLEHAH, S.Pd'], [14,'SUPARDI, S.Pd.I']
+  ];
+  const stmtG = db.prepare(`INSERT INTO guru (kode, nama) VALUES (?, ?)`);
+  gurus.forEach(g => stmtG.run(g));
+  stmtG.free();
+
+  const mapels = [
+    ['A',"Al-qur'an hadits",75], ['B','Akidah akhlak',75], ['C','Fikih',75], ['D','SKI',75],
+    ['E','Bahasa arab',65], ['F','Pendidikan Pancasila',70], ['G','Bahasa indonesia',70],
+    ['H','IPAS',70], ['I','Matematika',65], ['J','Pendidikan Jasmani dan Kesehatan',70],
+    ['K','Seni Rupa',70], ['L','Bahasa Inggris',65], ['M','Bahasa Madura',65], ['N','EkstraKurikuler',75]
+  ];
+  const stmtM = db.prepare(`INSERT INTO mapel (kode, nama, kkm) VALUES (?, ?, ?)`);
+  mapels.forEach(m => stmtM.run(m));
+  stmtM.free();
+
+  const stmtJ = db.prepare(`INSERT OR REPLACE INTO jadwal (hari, jam, kelas, mapel_kode, guru_kode, custom_text) VALUES (?, ?, ?, ?, ?, ?)`);
+  for (let k = 1; k <= 6; k++) {
+    stmtJ.run(['SENIN', 1, k, '', null, 'Upacara']);
+    stmtJ.run(['SENIN', 2, k, '', null, 'Upacara']);
+  }
+  const seedRows = [
+    ['SENIN',3,1,'A',6],['SENIN',3,2,'F',5],['SENIN',3,3,'H',14],['SENIN',3,4,'G',4],['SENIN',3,5,'H',2],['SENIN',3,6,'M',3],
+    ['SENIN',4,1,'A',6],['SENIN',4,2,'F',5],['SENIN',4,3,'H',14],['SENIN',4,4,'G',4],['SENIN',4,5,'H',2],['SENIN',4,6,'M',3],
+    ['SENIN',5,1,'F',5],['SENIN',5,2,'C',14],['SENIN',5,3,'I',4],['SENIN',5,4,'B',6],['SENIN',5,5,'M',3],['SENIN',5,6,'F',2],
+    ['SENIN',6,2,'C',14],['SENIN',6,3,'I',4],['SENIN',6,4,'B',6],['SENIN',6,5,'M',3],['SENIN',6,6,'F',2],
+    ['SENIN',7,3,'J',3],['SENIN',7,4,'A',7],['SENIN',7,5,'G',4],['SENIN',7,6,'B',5],
+    ['SENIN',8,4,'A',7],['SENIN',8,5,'G',4],['SENIN',8,6,'B',5],
+    ['SELASA',1,1,'J',3],['SELASA',1,2,'J',3],['SELASA',1,3,'G',13],['SELASA',1,4,'G',4],['SELASA',1,5,'K',12],['SELASA',1,6,'A',1],
+    ['SELASA',2,1,'J',3],['SELASA',2,2,'J',3],['SELASA',2,3,'G',13],['SELASA',2,4,'G',4],['SELASA',2,5,'K',12],['SELASA',2,6,'A',1],
+    ['SELASA',3,1,'C',6],['SELASA',3,2,'F',5],['SELASA',3,3,'I',4],['SELASA',3,4,'H',2],['SELASA',3,5,'C',13],['SELASA',3,6,'K',12],
+    ['SELASA',4,1,'C',6],['SELASA',4,2,'F',5],['SELASA',4,3,'I',4],['SELASA',4,4,'H',2],['SELASA',4,5,'C',13],['SELASA',4,6,'K',12],
+    ['SELASA',5,1,'K',4],['SELASA',5,2,'A',5],['SELASA',5,3,'C',13],['SELASA',5,4,'F',7],['SELASA',5,5,'H',2],['SELASA',5,6,'G',12],
+    ['SELASA',6,2,'A',5],['SELASA',6,3,'C',13],['SELASA',6,4,'F',7],['SELASA',6,5,'H',2],['SELASA',6,6,'G',12],
+    ['SELASA',7,3,'F',5],['SELASA',7,4,'M',3],['SELASA',7,5,'G',4],['SELASA',7,6,'F',2],
+    ['SELASA',8,4,'M',3],['SELASA',8,5,'G',4],['SELASA',8,6,'F',2]
+  ];
+  seedRows.forEach(r => stmtJ.run([r[0], r[1], r[2], r[3], r[4], '']));
+  stmtJ.free();
+  saveDBToStorage();
+}
+
+function queryAll(sql, params = []) {
+  const res = db.exec(sql, params);
+  if (!res.length) return [];
+  const cols = res[0].columns;
+  return res[0].values.map(row => {
+    const obj = {};
+    cols.forEach((c, i) => obj[c] = row[i]);
+    return obj;
+  });
+}
+
+function getIdentitas() {
+  const rows = queryAll('SELECT * FROM identitas WHERE id = 1');
+  return rows[0] || {};
+}
+
+// Deteksi semua slot yang bentrok -> return Set of "HARI_JAM_KELAS" & array ringkasan
+function detectClashes(jadwals) {
+  const groups = {};
+  jadwals.forEach(j => {
+    if (!j.guru_kode || j.custom_text) return;
+    const key = `${j.hari}_${j.jam}_${j.guru_kode}`;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(j);
+  });
+  const clashSet = new Set();
+  const clashList = [];
+  Object.keys(groups).forEach(k => {
+    if (groups[k].length > 1) {
+      const sample = groups[k][0];
+      const klsList = groups[k].map(x => x.kelas).sort((a,b) => a-b);
+      clashList.push({ hari: sample.hari, jam: sample.jam, guru_kode: sample.guru_kode, kelas: klsList });
+      groups[k].forEach(x => clashSet.add(`${x.hari}_${x.jam}_${x.kelas}`));
+    }
+  });
+  return { clashSet, clashList };
+}
+
+function refreshAllUI() {
+  const id = getIdentitas();
+  document.getElementById('headerTitle').textContent = id.nama || 'Jadwal Anti Bentrok';
+  document.getElementById('headerSub').textContent = `TP ${id.tapel || '-'} • SQLite Offline`;
+  const hLogo = document.getElementById('headerLogo');
+  const fLogo = document.getElementById('previewLogoForm');
+  if (id.logo) {
+    hLogo.src = id.logo; hLogo.style.display = 'block';
+    fLogo.src = id.logo; fLogo.style.display = 'block';
+  } else {
+    hLogo.style.display = 'none'; fLogo.style.display = 'none';
+  }
+
+  document.getElementById('idNama').value = id.nama || '';
+  document.getElementById('idTapel').value = id.tapel || '';
+  document.getElementById('idKota').value = id.kota || '';
+  document.getElementById('idTanggal').value = id.tanggal || '';
+  document.getElementById('idKepsek').value = id.kepsek || '';
+  document.getElementById('idCatatan').value = id.catatan || '';
+
+  renderGuruTable();
+  renderMapelTable();
+  renderJadwalUtama();
+  populateGuruFilter();
+  renderJadwalPerGuru();
+}
+
+function renderJadwalUtama() {
+  const id = getIdentitas();
+  const gurus = queryAll('SELECT * FROM guru ORDER BY kode ASC');
+  const mapels = queryAll('SELECT * FROM mapel ORDER BY kode ASC');
+  const jadwals = queryAll('SELECT * FROM jadwal');
+
+  const { clashSet, clashList } = detectClashes(jadwals);
+
+  // Update banner peringatan bentrok
+  const banner = document.getElementById('clashBanner');
+  if (clashList.length > 0) {
+    const details = clashList.map(c => `<b>${c.hari}</b> Jam ${c.jam} (Guru ${c.guru_kode} di Kls ${c.kelas.join(' & ')})`).join('; ');
+    banner.innerHTML = `⚠️ <b>Ditemukan ${clashList.length} Jadwal Bentrok:</b> ${details}`;
+    banner.classList.add('show');
+  } else {
+    banner.innerHTML = '';
+    banner.classList.remove('show');
+  }
+
+  const jMap = {};
+  const jamCount = {};
+  gurus.forEach(g => jamCount[g.kode] = 0);
+  jadwals.forEach(j => {
+    jMap[`${j.hari}_${j.jam}_${j.kelas}`] = j;
+    if (j.guru_kode && !j.custom_text) {
+      jamCount[j.guru_kode] = (jamCount[j.guru_kode] || 0) + 1;
+    }
+  });
+
+  let logoHtml = id.logo ? `<img src="${id.logo}">` : '';
+  let leftRows = '';
+  HARI_LIST.forEach(hari => {
+    const slots = getSlotsForDay(hari);
+    slots.forEach((s, idx) => {
+      leftRows += '<tr>';
+      if (idx === 0) leftRows += `<td rowspan="${slots.length}" class="day-vertical">${hari}</td>`;
+      if (s.rest) {
+        leftRows += `<td></td><td class="cell-rest">${s.w}</td><td colspan="6" class="cell-rest">ISTIRAHAT</td>`;
+      } else {
+        leftRows += `<td>${s.jam}</td><td style="white-space:nowrap;">${s.w}</td>`;
+        for (let k = 1; k <= 6; k++) {
+          const slotKey = `${hari}_${s.jam}_${k}`;
+          const item = jMap[slotKey];
+          const isClash = clashSet.has(slotKey);
+          if (item && item.custom_text) {
+            leftRows += `<td class="cell-slot cell-upacara" onclick="openSlotModal('${hari}',${s.jam},${k})">${item.custom_text}</td>`;
+          } else if (item && item.mapel_kode) {
+            const clashClass = isClash ? ' cell-clash' : '';
+            const clashMark = isClash ? '<span class="clash-badge" title="Jadwal Bentrok!">⚠️</span>' : '';
+            const titleAttr = isClash ? ' title="BENTROK: Guru mengajar di kelas lain pada jam yang sama!"' : '';
+            leftRows += `<td class="cell-slot${clashClass}"${titleAttr} onclick="openSlotModal('${hari}',${s.jam},${k})"><b>${item.mapel_kode}-${item.guru_kode || ''}</b>${clashMark}</td>`;
+          } else {
+            leftRows += `<td class="cell-slot" onclick="openSlotModal('${hari}',${s.jam},${k})"></td>`;
+          }
+        }
+      }
+      leftRows += '</tr>';
+    });
+  });
+
+  let guruRows = gurus.map(g => `<tr><td style="text-align:center;">${g.kode}</td><td class="left">${g.nama}</td><td style="text-align:center;"><b>${jamCount[g.kode] || 0}</b></td></tr>`).join('');
+  let mapelRows = mapels.map(m => `<tr><td style="text-align:center;"><b>${m.kode}</b></td><td class="left">${m.nama}</td><td style="text-align:center;">${m.kkm}</td></tr>`).join('');
+  let notesHtml = (id.catatan || '').split('\n').filter(x => x.trim()).map(n => `<li>${n}</li>`).join('');
+
+  document.getElementById('printArea').innerHTML = `
+    <div class="sheet-header">
+      <div class="sheet-logo">${logoHtml}</div>
+      <div class="sheet-title">
+        <h2>JADWAL KEGIATAN PEMBELAJARAN</h2>
+        <h3>${id.nama || ''}</h3>
+        <p>TAHUN PELAJARAN ${id.tapel || ''}</p>
+      </div>
+    </div>
+    <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+      <tr>
+        <td style="width:61%; vertical-align:top; padding-right:4px;">
+          <table class="main-grid">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:6%;">HARI</th>
+                <th rowspan="2" style="width:6%;">JAM</th>
+                <th rowspan="2" style="width:18%;">WAKTU</th>
+                <th colspan="6">KELAS (Guru & Mapel)</th>
+              </tr>
+              <tr>
+                <th>Kls 1</th><th>Kls 2</th><th>Kls 3</th><th>Kls 4</th><th>Kls 5</th><th>Kls 6</th>
+              </tr>
+            </thead>
+            <tbody>${leftRows}</tbody>
+          </table>
+        </td>
+        <td style="width:39%; vertical-align:top;">
+          <table class="side-table" style="margin-bottom:6px;">
+            <thead>
+              <tr><th style="width:14%;">KG</th><th>NAMA GURU</th><th style="width:16%;">JML</th></tr>
+            </thead>
+            <tbody>${guruRows}</tbody>
+          </table>
+          <table class="side-table">
+            <thead>
+              <tr><th style="width:16%;">KODE</th><th>MATA PELAJARAN</th><th style="width:16%;">KKM</th></tr>
+            </thead>
+            <tbody>${mapelRows}</tbody>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <div class="sheet-footer">
+      <div class="footer-notes">
+        <ol>${notesHtml}</ol>
+      </div>
+      <div class="footer-sign">
+        Ditetapkan di : ${id.kota || ''}<br>
+        Pada Tanggal : ${id.tanggal || ''}<br>
+        Kepala Madrasah,<br><br><br>
+        <b><u>${id.kepsek || ''}</u></b>
+      </div>
+    </div>
+  `;
+}
+
+function populateGuruFilter() {
+  const sel = document.getElementById('selectGuruFilter');
+  const prev = sel.value;
+  const gurus = queryAll('SELECT * FROM guru ORDER BY kode ASC');
+  sel.innerHTML = gurus.map(g => `<option value="${g.kode}">${g.kode}. ${g.nama}</option>`).join('');
+  if (prev && gurus.some(g => String(g.kode) === prev)) sel.value = prev;
+}
+
+function renderJadwalPerGuru() {
+  const id = getIdentitas();
+  const kode = parseInt(document.getElementById('selectGuruFilter').value);
+  if (!kode) return;
+  const guru = queryAll('SELECT * FROM guru WHERE kode = ?', [kode])[0];
+  const mapels = queryAll('SELECT * FROM mapel');
+  const mDict = {}; mapels.forEach(m => mDict[m.kode] = m.nama);
+  const allJadwals = queryAll('SELECT * FROM jadwal');
+  const { clashSet } = detectClashes(allJadwals);
+  const jadwals = allJadwals.filter(j => j.guru_kode === kode).sort((a,b) => a.jam - b.jam);
+
+  let rows = '';
+  let total = 0;
+  HARI_LIST.forEach(h => {
+    const items = jadwals.filter(j => j.hari === h);
+    const slots = getSlotsForDay(h).filter(s => !s.rest);
+    if (!items.length) {
+      rows += `<tr><td><b>${h}</b></td><td colspan="4" style="color:#666; text-align:center;">Tidak ada jam mengajar</td></tr>`;
+    } else {
+      items.forEach((it, idx) => {
+        const w = (slots.find(s => s.jam === it.jam) || {}).w || '-';
+        const isClash = clashSet.has(`${it.hari}_${it.jam}_${it.kelas}`);
+        total++;
+        rows += `<tr class="${isClash ? 'cell-clash' : ''}">
+          ${idx === 0 ? `<td rowspan="${items.length}"><b>${h}</b></td>` : ''}
+          <td style="text-align:center;">${it.jam}</td>
+          <td style="text-align:center;">${w}</td>
+          <td style="text-align:center;"><b>Kelas ${it.kelas}</b>${isClash ? ' ⚠️' : ''}</td>
+          <td>${it.mapel_kode} - ${mDict[it.mapel_kode] || ''}${isClash ? ' <b style="color:#dc2626;">(BENTROK)</b>' : ''}</td>
+        </tr>`;
+      });
+    }
+  });
+
+  document.getElementById('printGuruArea').innerHTML = `
+    <div class="sheet-header">
+      <div class="sheet-logo">${id.logo ? `<img src="${id.logo}">` : ''}</div>
+      <div class="sheet-title">
+        <h2>JADWAL MENGAJAR PER GURU</h2>
+        <h3>${id.nama || ''}</h3>
+        <p>TAHUN PELAJARAN ${id.tapel || ''}</p>
+      </div>
+    </div>
+    <p style="font-size:11px; margin:6px 0;"><b>Nama Guru:</b> ${guru ? guru.nama : ''} &nbsp;|&nbsp; <b>Kode Guru:</b> ${kode} &nbsp;|&nbsp; <b>Total Jam:</b> ${total} JP/Minggu</p>
+    <table class="data-table" style="font-size:11px;">
+      <thead>
+        <tr><th style="width:16%;">HARI</th><th style="width:10%; text-align:center;">JAM</th><th style="width:22%; text-align:center;">WAKTU</th><th style="width:16%; text-align:center;">KELAS</th><th>MATA PELAJARAN</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="sheet-footer" style="margin-top:20px;">
+      <div class="footer-notes"></div>
+      <div class="footer-sign">
+        ${id.kota || ''}, ${id.tanggal || ''}<br>
+        Kepala Madrasah,<br><br><br>
+        <b><u>${id.kepsek || ''}</u></b>
+      </div>
+    </div>
+  `;
+}
+
+// Anti Bentrok Modal
+function openSlotModal(hari, jam, kelas) {
+  document.getElementById('mHari').value = hari;
+  document.getElementById('mJam').value = jam;
+  document.getElementById('mKelas').value = kelas;
+  document.getElementById('mForceSave').checked = false;
+  document.getElementById('modalTitle').textContent = `${hari} • Jam ${jam} • Kelas ${kelas}`;
+
+  const mapels = queryAll('SELECT * FROM mapel ORDER BY kode ASC');
+  const gurus = queryAll('SELECT * FROM guru ORDER BY kode ASC');
+  document.getElementById('mMapel').innerHTML = mapels.map(m => `<option value="${m.kode}">${m.kode} - ${m.nama}</option>`).join('');
+  document.getElementById('mGuru').innerHTML = gurus.map(g => `<option value="${g.kode}">${g.kode}. ${g.nama}</option>`).join('');
+
+  const cur = queryAll('SELECT * FROM jadwal WHERE hari=? AND jam=? AND kelas=?', [hari, jam, kelas])[0];
+  if (cur && cur.custom_text) {
+    document.getElementById('mTipe').value = 'Upacara';
+  } else if (cur && cur.mapel_kode) {
+    document.getElementById('mTipe').value = 'mapel';
+    document.getElementById('mMapel').value = cur.mapel_kode;
+    document.getElementById('mGuru').value = cur.guru_kode || '';
+  } else {
+    document.getElementById('mTipe').value = 'mapel';
+  }
+  toggleModalFields();
+  document.getElementById('slotModal').classList.add('open');
+}
+
+function toggleModalFields() {
+  const tipe = document.getElementById('mTipe').value;
+  document.getElementById('mMapelGroup').style.display = (tipe === 'mapel') ? 'block' : 'none';
+}
+
+function closeModal() { document.getElementById('slotModal').classList.remove('open'); }
+
+function saveSlot() {
+  const hari = document.getElementById('mHari').value;
+  const jam = parseInt(document.getElementById('mJam').value);
+  const kelas = parseInt(document.getElementById('mKelas').value);
+  const tipe = document.getElementById('mTipe').value;
+  const forceSave = document.getElementById('mForceSave').checked;
+
+  if (tipe === 'kosong') {
+    db.run('DELETE FROM jadwal WHERE hari=? AND jam=? AND kelas=?', [hari, jam, kelas]);
+  } else if (tipe === 'Upacara') {
+    db.run('INSERT OR REPLACE INTO jadwal (hari, jam, kelas, mapel_kode, guru_kode, custom_text) VALUES (?,?,?,?,?,?)', [hari, jam, kelas, '', null, 'Upacara']);
+  } else {
+    const mapelKode = document.getElementById('mMapel').value;
+    const guruKode = parseInt(document.getElementById('mGuru').value);
+
+    // CEK ANTI BENTROK
+    const clash = queryAll('SELECT kelas FROM jadwal WHERE hari=? AND jam=? AND guru_kode=? AND kelas!=?', [hari, jam, guruKode, kelas]);
+    if (clash.length > 0 && !forceSave) {
+      showToast(`⚠️ BENTROK! Guru kode ${guruKode} sudah mengajar di Kelas ${clash[0].kelas} pada ${hari} jam ke-${jam}!`, 'error');
+      return;
+    }
+    db.run('INSERT OR REPLACE INTO jadwal (hari, jam, kelas, mapel_kode, guru_kode, custom_text) VALUES (?,?,?,?,?,?)', [hari, jam, kelas, mapelKode, guruKode, '']);
+  }
+  saveDBToStorage();
+  closeModal();
+  refreshAllUI();
+  if (forceSave) showToast('Jadwal disimpan dengan tanda BENTROK (merah ⚠️)!', 'error');
+  else showToast('Jadwal berhasil disimpan (bebas bentrok)!', 'success');
+}
+
+function checkAllClashes() {
+  const jadwals = queryAll('SELECT * FROM jadwal');
+  const { clashList } = detectClashes(jadwals);
+  if (!clashList.length) {
+    showToast('✅ Aman! Tidak ada jadwal bentrok.', 'success');
+  } else {
+    const info = clashList.map(r => `${r.hari} J${r.jam} Guru ${r.guru_kode} (Kls ${r.kelas.join('&')})`).join(' | ');
+    showToast(`⚠️ Ditemukan bentrok: ${info}`, 'error');
+  }
+  renderJadwalUtama();
+}
+
+// CRUD Guru
+function renderGuruTable() {
+  const gurus = queryAll('SELECT * FROM guru ORDER BY kode ASC');
+  let html = '<thead><tr><th>KG</th><th>Nama Guru</th><th style="width:90px;">Aksi</th></tr></thead><tbody>';
+  gurus.forEach(g => {
+    html += `<tr><td>${g.kode}</td><td>${g.nama}</td><td>
+      <button class="btn btn-accent btn-sm" onclick="editGuru(${g.id}, ${g.kode}, '${g.nama.replace(/'/g,"\\'")}')">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteGuru(${g.id})">Hps</button>
+    </td></tr>`;
+  });
+  document.getElementById('tableGuru').innerHTML = html + '</tbody>';
+}
+function saveGuru() {
+  const id = document.getElementById('guruIdEdit').value;
+  const kode = parseInt(document.getElementById('guruKode').value);
+  const nama = document.getElementById('guruNama').value.trim();
+  if (!kode || !nama) return showToast('Kode & Nama Guru wajib diisi!', 'error');
+  try {
+    if (id) db.run('UPDATE guru SET kode=?, nama=? WHERE id=?', [kode, nama, id]);
+    else db.run('INSERT INTO guru (kode, nama) VALUES (?, ?)', [kode, nama]);
+    saveDBToStorage(); resetGuruForm(); refreshAllUI(); showToast('Data guru disimpan!');
+  } catch (e) { showToast('Kode guru sudah ada!', 'error'); }
+}
+function editGuru(id, kode, nama) {
+  document.getElementById('guruIdEdit').value = id;
+  document.getElementById('guruKode').value = kode;
+  document.getElementById('guruNama').value = nama;
+}
+function deleteGuru(id) {
+  if (!confirm('Hapus guru ini?')) return;
+  db.run('DELETE FROM guru WHERE id=?', [id]);
+  saveDBToStorage(); refreshAllUI(); showToast('Guru dihapus!');
+}
+function resetGuruForm() {
+  document.getElementById('guruIdEdit').value = '';
+  document.getElementById('guruKode').value = '';
+  document.getElementById('guruNama').value = '';
+}
+
+// CRUD Mapel
+function renderMapelTable() {
+  const mapels = queryAll('SELECT * FROM mapel ORDER BY kode ASC');
+  let html = '<thead><tr><th>Kode</th><th>Mata Pelajaran</th><th>KKM</th><th style="width:90px;">Aksi</th></tr></thead><tbody>';
+  mapels.forEach(m => {
+    html += `<tr><td><b>${m.kode}</b></td><td>${m.nama}</td><td>${m.kkm}</td><td>
+      <button class="btn btn-accent btn-sm" onclick="editMapel(${m.id}, '${m.kode}', '${m.nama.replace(/'/g,"\\'")}', ${m.kkm})">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteMapel(${m.id})">Hps</button>
+    </td></tr>`;
+  });
+  document.getElementById('tableMapel').innerHTML = html + '</tbody>';
+}
+function saveMapel() {
+  const id = document.getElementById('mapelIdEdit').value;
+  const kode = document.getElementById('mapelKode').value.trim().toUpperCase();
+  const nama = document.getElementById('mapelNama').value.trim();
+  const kkm = parseInt(document.getElementById('mapelKkm').value) || 70;
+  if (!kode || !nama) return showToast('Kode & Mapel wajib diisi!', 'error');
+  try {
+    if (id) db.run('UPDATE mapel SET kode=?, nama=?, kkm=? WHERE id=?', [kode, nama, kkm, id]);
+    else db.run('INSERT INTO mapel (kode, nama, kkm) VALUES (?, ?, ?)', [kode, nama, kkm]);
+    saveDBToStorage(); resetMapelForm(); refreshAllUI(); showToast('Data mapel disimpan!');
+  } catch (e) { showToast('Kode mapel sudah ada!', 'error'); }
+}
+function editMapel(id, kode, nama, kkm) {
+  document.getElementById('mapelIdEdit').value = id;
+  document.getElementById('mapelKode').value = kode;
+  document.getElementById('mapelNama').value = nama;
+  document.getElementById('mapelKkm').value = kkm;
+}
+function deleteMapel(id) {
+  if (!confirm('Hapus mata pelajaran ini?')) return;
+  db.run('DELETE FROM mapel WHERE id=?', [id]);
+  saveDBToStorage(); refreshAllUI(); showToast('Mapel dihapus!');
+}
+function resetMapelForm() {
+  document.getElementById('mapelIdEdit').value = '';
+  document.getElementById('mapelKode').value = '';
+  document.getElementById('mapelNama').value = '';
+  document.getElementById('mapelKkm').value = '';
+}
+
+// Identitas & Logo
+function handleLogoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    db.run('UPDATE identitas SET logo=? WHERE id=1', [evt.target.result]);
+    saveDBToStorage(); refreshAllUI(); showToast('Logo berhasil diupload!');
+  };
+  reader.readAsDataURL(file);
+}
+function removeLogo() {
+  db.run('UPDATE identitas SET logo="" WHERE id=1');
+  saveDBToStorage(); refreshAllUI(); showToast('Logo dihapus!');
+}
+function saveIdentitas() {
+  db.run('UPDATE identitas SET nama=?, tapel=?, kota=?, tanggal=?, kepsek=?, catatan=? WHERE id=1', [
+    document.getElementById('idNama').value,
+    document.getElementById('idTapel').value,
+    document.getElementById('idKota').value,
+    document.getElementById('idTanggal').value,
+    document.getElementById('idKepsek').value,
+    document.getElementById('idCatatan').value
+  ]);
+  saveDBToStorage(); refreshAllUI(); showToast('Identitas madrasah disimpan!');
+}
+
+// Exports: PDF (Folio 210x330mm margin 6mm), Excel, Word, SQLite Backup
+function exportPDF(elementId, filename) {
+  const el = document.getElementById(elementId);
+  const opt = {
+    margin: [6, 6, 6, 6],
+    filename: filename,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'mm', format: [210, 330], orientation: 'portrait' }
+  };
+  html2pdf().set(opt).from(el).save();
+  showToast('Membuat PDF Folio 33x21 cm margin 0.6 cm...');
+}
+
+function exportExcel() {
+  const id = getIdentitas();
+  const jadwals = queryAll('SELECT * FROM jadwal');
+  const { clashSet } = detectClashes(jadwals);
+  const gurus = queryAll('SELECT * FROM guru ORDER BY kode ASC');
+  const mapels = queryAll('SELECT * FROM mapel ORDER BY kode ASC');
+  const jMap = {}; jadwals.forEach(j => jMap[`${j.hari}_${j.jam}_${j.kelas}`] = j);
+
+  const wsData = [
+    [id.nama || 'JADWAL KEGIATAN PEMBELAJARAN'],
+    [`TAHUN PELAJARAN ${id.tapel || ''}`],
+    [],
+    ['HARI', 'JAM', 'WAKTU', 'KLS 1', 'KLS 2', 'KLS 3', 'KLS 4', 'KLS 5', 'KLS 6']
+  ];
+  HARI_LIST.forEach(h => {
+    getSlotsForDay(h).forEach(s => {
+      if (s.rest) wsData.push([h, '', s.w, 'ISTIRAHAT', '', '', '', '', '']);
+      else {
+        const row = [h, s.jam, s.w];
+        for (let k = 1; k <= 6; k++) {
+          const key = `${h}_${s.jam}_${k}`;
+          const it = jMap[key];
+          if (!it) row.push('');
+          else if (it.custom_text) row.push(it.custom_text);
+          else row.push(`${it.mapel_kode}-${it.guru_kode || ''}${clashSet.has(key) ? ' (BENTROK)' : ''}`);
+        }
+        wsData.push(row);
+      }
+    });
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!margins'] = { left: 0.236, right: 0.236, top: 0.236, bottom: 0.236, header: 0.1, footer: 0.1 };
+  XLSX.utils.book_append_sheet(wb, ws, 'Jadwal');
+
+  const wsGuru = XLSX.utils.aoa_to_sheet([['KODE GURU', 'NAMA GURU'], ...gurus.map(g => [g.kode, g.nama])]);
+  XLSX.utils.book_append_sheet(wb, wsGuru, 'Data Guru');
+
+  const wsMapel = XLSX.utils.aoa_to_sheet([['KODE', 'MATA PELAJARAN', 'KKM'], ...mapels.map(m => [m.kode, m.nama, m.kkm])]);
+  XLSX.utils.book_append_sheet(wb, wsMapel, 'Mapel');
+
+  XLSX.writeFile(wb, 'Jadwal_Pelajaran_Folio.xlsx');
+  showToast('Excel berhasil diunduh!');
+}
+
+function exportWord(elementId, filename) {
+  const content = document.getElementById(elementId).innerHTML;
+  const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <head><meta charset='utf-8'><style>
+      @page { size: 21cm 33cm; margin: 0.6cm; }
+      body { font-family: Arial, sans-serif; font-size: 9pt; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #000; padding: 2px; text-align: center; }
+      .cell-rest { background: #fef08a; font-weight: bold; }
+      .cell-upacara { background: #e0f2fe; font-weight: bold; }
+      .cell-clash { background: #fecaca; color: #991b1b; border: 2px solid #dc2626; font-weight: bold; }
+    </style></head><body>`;
+  const footer = '</body></html>';
+  const blob = new Blob(['\ufeff', header + content + footer], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+  showToast('File Word Folio 33x21 cm berhasil diunduh!');
+}
+
+function exportDB() {
+  const data = db.export();
+  const blob = new Blob([data], { type: 'application/x-sqlite3' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'jadwal_madrasah.sqlite';
+  a.click();
+}
+
+function resetDatabase() {
+  if (!confirm('Reset semua data kembali ke awal?')) return;
+  localStorage.removeItem(DB_STORAGE_KEY);
+  location.reload();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'perguru') renderJadwalPerGuru();
+}
+
+window.addEventListener('DOMContentLoaded', initDB);
+</script>
+</body>
+</html>
+
+```
